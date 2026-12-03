@@ -1,0 +1,10 @@
+[app]
+name = "SlnViewer"
+id = "dev.local.slnviewer"
+version = "0.1.0"
+executable = "SlnViewer"
+package = "."
+icon = "assets/AppIcon.png"
+
+[mac]
+min_system = "13.0"
