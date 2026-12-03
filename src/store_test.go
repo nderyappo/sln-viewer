@@ -84,7 +84,9 @@ func TestRecentListKeepsNewestFirst(t *testing.T) {
 	if len(m.session.Recent) != 2 {
 		t.Fatalf("recent = %+v", m.session.Recent)
 	}
-	if m.session.Recent[0].Path != "/tmp/old.sln" || m.session.Recent[1].Path != "/tmp/new.sln" {
-		t.Fatalf("order = %+v", m.session.Recent)
+	wantOld, _ := filepath.Abs("/tmp/old.sln")
+	wantNew, _ := filepath.Abs("/tmp/new.sln")
+	if m.session.Recent[0].Path != wantOld || m.session.Recent[1].Path != wantNew {
+		t.Fatalf("order = %+v, want %q then %q", m.session.Recent, wantOld, wantNew)
 	}
 }
