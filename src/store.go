@@ -162,7 +162,7 @@ func (m *model) addRecent(path string) {
 	next := make([]Recent, 0, len(m.session.Recent)+1)
 	next = append(next, Recent{Path: path, OpenedAt: time.Now()})
 	for _, entry := range m.session.Recent {
-		if filepath.Clean(entry.Path) != filepath.Clean(path) {
+		if !samePath(entry.Path, path) {
 			next = append(next, entry)
 		}
 	}
@@ -176,12 +176,25 @@ func (m *model) addRecent(path string) {
 func (m *model) removeRecent(path string) {
 	next := m.session.Recent[:0]
 	for _, entry := range m.session.Recent {
-		if filepath.Clean(entry.Path) != filepath.Clean(path) {
+		if !samePath(entry.Path, path) {
 			next = append(next, entry)
 		}
 	}
 	m.session.Recent = next
 	m.saveSession()
+}
+
+// samePath compares two recorded paths after making them absolute, so a path
+// written as /tmp/x and later as D:\tmp\x (or a relative one) is the same
+// recent solution.
+func samePath(a, b string) bool {
+	if abs, err := filepath.Abs(a); err == nil {
+		a = abs
+	}
+	if abs, err := filepath.Abs(b); err == nil {
+		b = abs
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 // splitFolders reads the settings text: one folder per line, and ';' or ','
