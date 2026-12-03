@@ -256,3 +256,181 @@ func TestDoubleClickFileWithoutEditorShowsAlert(t *testing.T) {
 		t.Fatal("the alert is not on screen")
 	}
 }
+
+func TestFSharpProjectUsesCompileOrder(t *testing.T) {
+	root := t.TempDir()
+	projectDir := filepath.Join(root, "Fs")
+	for _, dir := range []string{"Domain", "Application", "Unordered"} {
+		if err := os.MkdirAll(filepath.Join(projectDir, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{
+		"Domain/B.fs", "Domain/A.fs", "Application/A.fs", "Unordered/X.fs",
+		"Zeta.fs", "README.md",
+	} {
+		if err := os.WriteFile(filepath.Join(projectDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	project := `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="Domain/B.fs" />
+    <Compile Include="Application/A.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Zeta.fs" />
+    <Compile Include="Domain/A.fs" />
+  </ItemGroup>
+</Project>
+`
+	if err := os.WriteFile(filepath.Join(projectDir, "Fs.fsproj"), []byte(project), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	m := newTestModel(t)
+	m.root = &Tree{Dir: root}
+	m.loadProjectFiles(&Node{Kind: KindProject, Name: "Fs", Path: "Fs/Fs.fsproj"})
+
+	wantRoot := []string{"Domain", "Application", "Zeta.fs", "Unordered", "Fs.fsproj", "README.md"}
+	if len(m.fileRows) != len(wantRoot) {
+		t.Fatalf("root rows = %d, want %d: %+v", len(m.fileRows), len(wantRoot), m.fileRows)
+	}
+	for i, name := range wantRoot {
+		if m.fileRows[i].Node.Name != name {
+			t.Fatalf("root row %d = %q, want %q", i, m.fileRows[i].Node.Name, name)
+		}
+	}
+	if !m.fileRows[0].Node.Dir || !m.fileRows[1].Node.Dir || m.fileRows[2].Node.Dir {
+		t.Fatalf("root kinds are wrong: %+v", m.fileRows)
+	}
+
+	m.toggleFileNode(0) // Domain
+	if len(m.fileRows) != len(wantRoot)+2 {
+		t.Fatalf("rows after expanding Domain = %d", len(m.fileRows))
+	}
+	if m.fileRows[1].Node.Name != "B.fs" || m.fileRows[1].Depth != 1 {
+		t.Fatalf("first Domain file = %+v, want B.fs", m.fileRows[1])
+	}
+	if m.fileRows[2].Node.Name != "A.fs" || m.fileRows[2].Depth != 1 {
+		t.Fatalf("second Domain file = %+v, want A.fs", m.fileRows[2])
+	}
+}
+
+func TestFSharpProjectWithoutCompileItemsKeepsAlphabeticalOrder(t *testing.T) {
+	root := t.TempDir()
+	projectDir := filepath.Join(root, "Fs")
+	if err := os.MkdirAll(filepath.Join(projectDir, "Models"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"B.fs", "A.fs", "Models/Order.fs", "Fs.fsproj"} {
+		if err := os.WriteFile(filepath.Join(projectDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	m := newTestModel(t)
+	m.root = &Tree{Dir: root}
+	m.loadProjectFiles(&Node{Kind: KindProject, Name: "Fs", Path: "Fs/Fs.fsproj"})
+
+	if m.fileOrder != nil || m.fileFolderOrder != nil {
+		t.Fatal("a project without <Compile> items should not have an order map")
+	}
+	want := []string{"Models", "A.fs", "B.fs", "Fs.fsproj"}
+	if len(m.fileRows) != len(want) {
+		t.Fatalf("rows = %d, want %d: %+v", len(m.fileRows), len(want), m.fileRows)
+	}
+	for i, name := range want {
+		if m.fileRows[i].Node.Name != name {
+			t.Fatalf("row %d = %q, want %q", i, m.fileRows[i].Node.Name, name)
+		}
+	}
+}
+
+func TestFSharpOrderRefreshReordersLoadedFolders(t *testing.T) {
+	root := t.TempDir()
+	projectDir := filepath.Join(root, "Fs")
+	if err := os.MkdirAll(filepath.Join(projectDir, "Domain"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Domain/B.fs", "Domain/A.fs", "Fs.fsproj"} {
+		if err := os.WriteFile(filepath.Join(projectDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeProject := func(order string) {
+		t.Helper()
+		project := "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n" + order + "  </ItemGroup>\n</Project>\n"
+		if err := os.WriteFile(filepath.Join(projectDir, "Fs.fsproj"), []byte(project), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeProject("    <Compile Include=\"Domain/B.fs\" />\n    <Compile Include=\"Domain/A.fs\" />\n")
+
+	m := newTestModel(t)
+	m.root = &Tree{Dir: root}
+	m.loadProjectFiles(&Node{Kind: KindProject, Name: "Fs", Path: "Fs/Fs.fsproj"})
+	m.toggleFileNode(0) // Domain
+	if m.fileRows[1].Node.Name != "B.fs" || m.fileRows[2].Node.Name != "A.fs" {
+		t.Fatalf("initial Domain order = %q, %q", m.fileRows[1].Node.Name, m.fileRows[2].Node.Name)
+	}
+	bID := m.fileRows[1].Node.ID
+
+	writeProject("    <Compile Include=\"Domain/A.fs\" />\n    <Compile Include=\"Domain/B.fs\" />\n")
+	m.refreshFileDir(projectDir)
+
+	if !m.fileRows[0].Node.Expanded {
+		t.Fatal("refreshing the project collapsed the Domain folder")
+	}
+	if m.fileRows[1].Node.Name != "A.fs" || m.fileRows[2].Node.Name != "B.fs" {
+		t.Fatalf("refreshed Domain order = %q, %q", m.fileRows[1].Node.Name, m.fileRows[2].Node.Name)
+	}
+	if m.fileRows[2].Node.ID != bID {
+		t.Fatal("B.fs lost its identity while its position changed")
+	}
+}
+
+func TestFSharpOrderFallsBackWhenCompileItemsAreRemoved(t *testing.T) {
+	root := t.TempDir()
+	projectDir := filepath.Join(root, "Fs")
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Zeta.fs", "Alpha.fs", "Fs.fsproj"} {
+		if err := os.WriteFile(filepath.Join(projectDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	project := `<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="Zeta.fs" />
+    <Compile Include="Alpha.fs" />
+  </ItemGroup>
+</Project>
+`
+	if err := os.WriteFile(filepath.Join(projectDir, "Fs.fsproj"), []byte(project), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	m := newTestModel(t)
+	m.root = &Tree{Dir: root}
+	m.loadProjectFiles(&Node{Kind: KindProject, Name: "Fs", Path: "Fs/Fs.fsproj"})
+	if m.fileRows[0].Node.Name != "Zeta.fs" || m.fileRows[1].Node.Name != "Alpha.fs" {
+		t.Fatalf("initial order = %q, %q", m.fileRows[0].Node.Name, m.fileRows[1].Node.Name)
+	}
+
+	if err := os.WriteFile(filepath.Join(projectDir, "Fs.fsproj"), []byte("<Project Sdk=\"Microsoft.NET.Sdk\" />\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m.refreshFileDir(projectDir)
+
+	want := []string{"Alpha.fs", "Fs.fsproj", "Zeta.fs"}
+	for i, name := range want {
+		if m.fileRows[i].Node.Name != name {
+			t.Fatalf("alphabetical row %d = %q, want %q", i, m.fileRows[i].Node.Name, name)
+		}
+	}
+	if m.fileOrder != nil || m.fileFolderOrder != nil {
+		t.Fatal("the order maps should be cleared with the <Compile> items")
+	}
+}

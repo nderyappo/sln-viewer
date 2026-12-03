@@ -143,6 +143,11 @@ func dirFingerprint(dir string) string {
 }
 
 func (m *model) refreshFileDir(dir string) {
+	if dir == m.fileDir {
+		// The .fsproj may have a new compile order; read it before the folder
+		// listing is merged so the root and expanded folders are sorted.
+		m.reloadFileOrder()
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if dir == m.fileDir {
@@ -153,6 +158,7 @@ func (m *model) refreshFileDir(dir string) {
 
 	if dir == m.fileDir {
 		m.fileRoots = m.mergeFileNodes(dir, entries, m.fileRoots)
+		m.sortLoadedFileNodes(m.fileRoots)
 		m.fileErr = ""
 	} else {
 		node := findFileNode(m.fileRoots, dir)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/xml"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,10 @@ import (
 
 // The right pane of the tree screen: the files and folders of the selected
 // project. The file tree is lazy: a folder is read when it is first expanded.
+//
+// An F# project keeps the same folder tree, but its files come in the order of
+// the <Compile> items in the .fsproj, and a folder sits where its first file
+// appears. Files that are not part of the project follow the ordered ones.
 
 type FileNode struct {
 	ID       int
@@ -72,6 +77,9 @@ func (m *model) clearProjectFiles() {
 	m.stopFileWatcher()
 	m.fileProject = ""
 	m.fileDir = ""
+	m.fileProjectPath = ""
+	m.fileOrder = nil
+	m.fileFolderOrder = nil
 	m.fileErr = ""
 	m.fileRoots = nil
 	m.fileRows = nil
@@ -86,7 +94,9 @@ func (m *model) loadProjectFiles(project *Node) {
 		return
 	}
 	m.fileProject = project.Name
-	m.fileDir = filepath.Join(m.root.Dir, filepath.FromSlash(filepath.Dir(project.Path)))
+	m.fileProjectPath = filepath.Join(m.root.Dir, filepath.FromSlash(project.Path))
+	m.fileDir = filepath.Dir(m.fileProjectPath)
+	m.reloadFileOrder()
 
 	entries, err := os.ReadDir(m.fileDir)
 	if err != nil {
@@ -96,6 +106,85 @@ func (m *model) loadProjectFiles(project *Node) {
 	m.fileRoots = m.buildFileNodes(m.fileDir, entries)
 	m.rebuildFileRows()
 	m.startFileWatcher()
+}
+
+// reloadFileOrder reads the F# compile order for the selected project. For
+// other projects, both maps stay empty and the file tree stays alphabetical.
+func (m *model) reloadFileOrder() {
+	m.fileOrder = nil
+	m.fileFolderOrder = nil
+	if m.fileProjectPath == "" || !strings.EqualFold(filepath.Ext(m.fileProjectPath), ".fsproj") {
+		return
+	}
+	order := fsharpCompileOrder(m.fileProjectPath)
+	if len(order) == 0 {
+		return
+	}
+
+	m.fileOrder = make(map[string]int, len(order))
+	m.fileFolderOrder = make(map[string]int)
+	rank := 0
+	for _, path := range order {
+		if _, exists := m.fileOrder[path]; exists {
+			continue
+		}
+		rank++
+		m.fileOrder[path] = rank
+		for dir := filepath.Dir(path); dir != m.fileDir; dir = filepath.Dir(dir) {
+			rel, err := filepath.Rel(m.fileDir, dir)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+				break
+			}
+			if _, exists := m.fileFolderOrder[dir]; !exists {
+				m.fileFolderOrder[dir] = rank
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+		}
+	}
+}
+
+// fsharpCompileOrder returns the <Compile Include> paths of an F# project in
+// document order. Paths are made absolute against the project file. Items that
+// use MSBuild properties or wildcards are left to the normal file listing.
+func fsharpCompileOrder(projectPath string) []string {
+	file, err := os.Open(projectPath)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+
+	dec := xml.NewDecoder(file)
+	var order []string
+	for {
+		token, err := dec.Token()
+		if err != nil {
+			break
+		}
+		start, ok := token.(xml.StartElement)
+		if !ok || start.Name.Local != "Compile" {
+			continue
+		}
+		for _, attr := range start.Attr {
+			if attr.Name.Local != "Include" {
+				continue
+			}
+			include := strings.TrimSpace(attr.Value)
+			if include == "" || strings.ContainsAny(include, "*?$") {
+				break
+			}
+			include = strings.ReplaceAll(include, `\`, "/")
+			if !filepath.IsAbs(include) {
+				include = filepath.Join(filepath.Dir(projectPath), filepath.FromSlash(include))
+			}
+			order = append(order, filepath.Clean(include))
+			break
+		}
+		_ = dec.Skip()
+	}
+	return order
 }
 
 func (m *model) buildFileNodes(dir string, entries []os.DirEntry) []*FileNode {
@@ -132,17 +221,42 @@ func (m *model) mergeFileNodes(dir string, entries []os.DirEntry, old []*FileNod
 		}
 		nodes = append(nodes, node)
 	}
-	sortFileNodes(nodes)
+	m.sortFileNodes(nodes)
 	return nodes
 }
 
-func sortFileNodes(nodes []*FileNode) {
+func (m *model) sortFileNodes(nodes []*FileNode) {
 	sort.SliceStable(nodes, func(i, j int) bool {
+		left, right := m.fileRank(nodes[i]), m.fileRank(nodes[j])
+		if (left > 0) != (right > 0) {
+			return left > 0
+		}
+		if left > 0 && left != right {
+			return left < right
+		}
 		if nodes[i].Dir != nodes[j].Dir {
 			return nodes[i].Dir
 		}
 		return strings.ToLower(nodes[i].Name) < strings.ToLower(nodes[j].Name)
 	})
+}
+
+func (m *model) fileRank(node *FileNode) int {
+	if node.Dir {
+		return m.fileFolderOrder[node.Path]
+	}
+	return m.fileOrder[node.Path]
+}
+
+// sortLoadedFileNodes applies a changed F# order to folders that are already
+// expanded as well as to the root listing.
+func (m *model) sortLoadedFileNodes(nodes []*FileNode) {
+	m.sortFileNodes(nodes)
+	for _, node := range nodes {
+		if node.Dir && node.Loaded {
+			m.sortLoadedFileNodes(node.Children)
+		}
+	}
 }
 
 func skipFileEntry(name string, dir bool) bool {

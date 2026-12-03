@@ -37,16 +37,17 @@ type Tab struct {
 	lastChosenKey string
 	lastChosenAt  time.Time
 
-	fileTree     ui.TreeState
-	fileRoots    []*FileNode
-	fileRows     []FileRow
-	fileProject  string
-	fileDir      string
-	fileErr      string
-	fileSelected string
-	fileNextID   int
-	lastFileKey  string
-	lastFileAt   time.Time
+	fileTree        ui.TreeState
+	fileRoots       []*FileNode
+	fileRows        []FileRow
+	fileProject     string
+	fileDir         string
+	fileProjectPath string
+	fileErr         string
+	fileSelected    string
+	fileNextID      int
+	lastFileKey     string
+	lastFileAt      time.Time
 }
 
 func (m *model) newTab(kind TabKind, path string, tree *Tree) *Tab {
@@ -92,6 +93,7 @@ func (m *model) saveActiveTab() {
 	tab.fileRows = m.fileRows
 	tab.fileProject = m.fileProject
 	tab.fileDir = m.fileDir
+	tab.fileProjectPath = m.fileProjectPath
 	tab.fileErr = m.fileErr
 	tab.fileSelected = m.fileSelected
 	tab.fileNextID = m.fileNextID
@@ -118,11 +120,20 @@ func (m *model) applyTab(tab *Tab) {
 	m.fileRows = tab.fileRows
 	m.fileProject = tab.fileProject
 	m.fileDir = tab.fileDir
+	m.fileProjectPath = tab.fileProjectPath
 	m.fileErr = tab.fileErr
 	m.fileSelected = tab.fileSelected
 	m.fileNextID = tab.fileNextID
 	m.lastFileKey = tab.lastFileKey
 	m.lastFileAt = tab.lastFileAt
+
+	// A project file can change while its tab is in the background; restore
+	// the order and the rows from the current .fsproj before the next paint.
+	m.reloadFileOrder()
+	if m.fileRoots != nil {
+		m.sortLoadedFileNodes(m.fileRoots)
+		m.rebuildFileRows()
+	}
 
 	if m.showTree && tab.rows == nil {
 		m.rebuildRows()

@@ -151,17 +151,20 @@ type model struct {
 	split ui.SplitterState
 
 	// Right pane of the tree screen: the selected project's files.
-	treeSplit    ui.SplitterState
-	fileTree     ui.TreeState
-	fileRoots    []*FileNode
-	fileRows     []FileRow
-	fileProject  string
-	fileDir      string
-	fileErr      string
-	fileSelected string
-	fileNextID   int
-	lastFileKey  string
-	lastFileAt   time.Time
+	treeSplit       ui.SplitterState
+	fileTree        ui.TreeState
+	fileRoots       []*FileNode
+	fileRows        []FileRow
+	fileProject     string
+	fileDir         string
+	fileProjectPath string
+	fileOrder       map[string]int
+	fileFolderOrder map[string]int
+	fileErr         string
+	fileSelected    string
+	fileNextID      int
+	lastFileKey     string
+	lastFileAt      time.Time
 
 	fileWatchMu   sync.Mutex
 	fileWatchDirs []string

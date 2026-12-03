@@ -10,28 +10,7 @@ SlnViewer reads `.sln` and `.slnx` files and shows the solution structure at a g
 solution folders, projects, relative paths and the files inside each project. It stays
 out of the way, follows changes on disk, and remembers what you opened last.
 
-## Screenshots
-
-**Home.** Recent solutions on the left, the indexed library on the right, and every open
-solution kept in a tab.
-
-![SlnViewer home screen](assets/home.png)
-
-**Solution tree and project files.** A layered C# solution with 16 projects, solution
-folders, type badges and the selected project's files on the right.
-
-![SlnViewer solution tree and project files](assets/tree.png)
-
-**Native projects.** C++ projects show their `include`, `src`, `tests` and build files the
-same way; the tab bar keeps other solutions close.
-
-![SlnViewer with a C++ project selected](assets/files.png)
-
-**Settings.** Tree indent, font size, the code editor and the folders the indexer scans.
-
-![SlnViewer settings](assets/settings.png)
-
-## Highlights
+## Features
 
 - **Tabs** — Home is pinned first; every opened solution gets its own tab with its
   tree, selection and file pane. Open tabs are restored on the next launch.
@@ -39,12 +18,27 @@ same way; the tab bar keeps other solutions close.
   machine on the right. Filter the index, reindex on demand.
 - **Solution tree + file browser** — the tree on the left, the selected project's files
   and folders on the right, separated by a draggable splitter.
+- **F# compile order** — when the `.fsproj` lists `<Compile>` items, the F# project keeps
+  its folder tree but files follow that exact order, and each folder sits where its first
+  file appears; files that are not part of the project follow after them.
 - **Live updates** — the active solution file and its loaded project folders are
   watched; added, removed and renamed entries appear without a reload.
 - **Settings that matter** — tree indent, font size, code editor and search folders.
 - **Ayu Mirage theme** — the whole UI on one palette; Lucide icons for folders, files
   and actions.
 - **Small and native-feeling** — Go + Viva, GPU-rendered controls, no web view.
+
+## Screenshots
+
+![SlnViewer home screen](assets/home.png)
+
+![SlnViewer solution tree and project files](assets/tree.png)
+
+![SlnViewer with a C++ project selected](assets/files.png)
+
+![SlnViewer showing F# compile order](assets/fsharp.png)
+
+![SlnViewer settings](assets/settings.png)
 
 ## Run it
 
@@ -70,9 +64,11 @@ viva package    # build/SlnViewer.app
 
 The solution is parsed into a tree with stable identities, so expansion and selection
 survive reloads and tab switches. The file pane is lazy: a project's folder is read when
-it is selected, and nested folders are read when expanded. The active tab's solution and
-loaded file folders are polled in the background; results are handed to the UI thread and
-merged, never replacing the whole tree.
+it is selected, and nested folders are read when expanded. F# projects keep the same
+folder tree, but when the `.fsproj` lists `<Compile>` items they order their files by that
+compile order and put each folder where its first file appears. The active tab's solution
+and loaded file folders are polled in the background; results are handed to the UI thread
+and merged, never replacing the whole tree.
 
 Everything is stored under `~/Library/Application Support/SlnViewer/`:
 
