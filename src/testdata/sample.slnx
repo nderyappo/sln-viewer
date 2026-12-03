@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Solution>
+  <Folder Name="/src/">
+    <Folder Name="Core/">
+      <Project Path="src/Core/Core.Domain.csproj" />
+      <Project Path="src/Core/Core.Infrastructure.csproj" />
+    </Folder>
+    <Folder Name="App/">
+      <Project Path="src/App/App.csproj" />
+    </Folder>
+    <Project Path="src/Native/Native.vcxproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/App.Tests/App.Tests.csproj" />
+  </Folder>
+  <Folder Name="Инструменты">
+    <Project Path="tools/Gen/Gen.fsproj" />
+    <File Path="tools/Gen/readme.md" />
+  </Folder>
+  <Project Path="Solutions.Example.csproj" />
+</Solution>
