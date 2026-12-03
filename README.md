@@ -24,6 +24,7 @@ out of the way, follows changes on disk, and remembers what you opened last.
 - **Live updates** — the active solution file and its loaded project folders are
   watched; added, removed and renamed entries appear without a reload.
 - **Settings that matter** — tree indent, font size, code editor and search folders.
+- **About** — name, version, author, platform and a link to the repository.
 - **Ayu Mirage theme** — the whole UI on one palette; Lucide icons for folders, files
   and actions.
 - **Portable** — macOS, Windows and Linux; open, reveal, editor and maximize use each

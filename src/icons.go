@@ -37,6 +37,28 @@ var ChevronsUp = gfx.Icon{
 	},
 }
 
+// circle-help is a compiled vector icon.
+var CircleHelp = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  2.0,
+	Cap:     gfx.CapRound,
+	Join:    gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(22.0, 12.0),
+		gfx.CubicTo(22.0, 17.5228, 17.5228, 22.0, 12.0, 22.0),
+		gfx.CubicTo(6.47715, 22.0, 2.0, 17.5228, 2.0, 12.0),
+		gfx.CubicTo(2.0, 6.47715, 6.47715, 2.0, 12.0, 2.0),
+		gfx.CubicTo(17.5228, 2.0, 22.0, 6.47715, 22.0, 12.0),
+		gfx.ClosePath(),
+		gfx.MoveTo(9.0, 9.5),
+		gfx.CubicTo(9.0, 7.84315, 10.6193, 7.0, 12.0, 7.0),
+		gfx.CubicTo(13.3807, 7.0, 15.0, 7.84315, 15.0, 9.5),
+		gfx.CubicTo(15.0, 11.5, 13.0, 11.5, 12.0, 13.0),
+		gfx.MoveTo(12.0, 17.0),
+		gfx.LineTo(12.01, 17.0),
+	},
+}
+
 // clock is a compiled vector icon.
 var Clock = gfx.Icon{
 	ViewBox: 24.0,

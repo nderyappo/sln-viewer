@@ -20,8 +20,17 @@ func (m *model) tabBar(c ui.C, theme gfx.Theme) {
 				}
 			})
 		})
+		m.aboutButton(c)
 		m.settingsPopover(c)
 	})
+}
+
+func (m *model) aboutButton(c ui.C) {
+	if ui.Button(c, "About "+appName).Icon(CircleHelp).IconOnly().Ghost().
+		Tooltip("About " + appName).Clicked() {
+		m.settingsOpen = false
+		m.aboutOpen = true
+	}
 }
 
 func (m *model) homeChip(c ui.C, theme gfx.Theme) {

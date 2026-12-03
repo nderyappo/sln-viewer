@@ -133,6 +133,7 @@ type model struct {
 	indexStarted bool
 
 	settingsOpen bool
+	aboutOpen    bool
 	fontSlider   ui.SliderState
 	indentSlider ui.SliderState
 
@@ -257,7 +258,7 @@ func (m *model) fs(size float32) float32 {
 
 func config(m *model) app.Config {
 	return app.Config{
-		Title:       "SlnViewer",
+		Title:       appName,
 		Width:       1120,
 		Height:      720,
 		MinWidth:    760,
@@ -602,6 +603,7 @@ func (m *model) page(c ui.C) {
 	}
 
 	m.alertDialog(c)
+	m.aboutDialog(c)
 }
 
 func (m *model) header(c ui.C, theme gfx.Theme) {
