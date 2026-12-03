@@ -1,6 +1,10 @@
-# SlnViewer
+<p align="center">
+  <img src="assets/sln_viewer_logo.png" width="120" alt="SlnViewer logo">
+</p>
 
-**A focused desktop viewer for .NET solutions — without an IDE.**
+<h1 align="center">SlnViewer</h1>
+
+<p align="center"><strong>A focused desktop viewer for .NET solutions — without an IDE.</strong></p>
 
 SlnViewer reads `.sln` and `.slnx` files and shows the solution structure at a glance:
 solution folders, projects, relative paths and the files inside each project. It stays
