@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -73,8 +72,8 @@ func (m *model) recentRow(row ui.ListRow) {
 			path := entry.Path
 			row.C.After(func() { m.openPath(path) })
 		}
-		if menu.Item("Reveal in Finder").Clicked() {
-			revealInFinder(entry.Path)
+		if menu.Item(revealLabel()).Clicked() {
+			revealPath(entry.Path)
 		}
 		menu.Separator()
 		if menu.Item("Remove from list").Clicked() {
@@ -154,8 +153,8 @@ func (m *model) indexedRow(row ui.ListRow) {
 			path := entry.Path
 			row.C.After(func() { m.openPath(path) })
 		}
-		if menu.Item("Reveal in Finder").Clicked() {
-			revealInFinder(entry.Path)
+		if menu.Item(revealLabel()).Clicked() {
+			revealPath(entry.Path)
 		}
 	})
 }
@@ -201,7 +200,7 @@ func (m *model) settingsPopover(c ui.C) {
 			})
 
 			ui.Text(c, "Code editor").FontSize(11).Muted()
-			editor := ui.TextField(c, &m.settings.EditorPath, "Code editor", "/Applications/Focus.app")
+			editor := ui.TextField(c, &m.settings.EditorPath, "Code editor", editorPlaceholder())
 			if editor.Changed() {
 				m.saveSettings()
 			}
@@ -245,8 +244,4 @@ func relativeTime(t time.Time) string {
 		return fmt.Sprintf("%dd", int(d.Hours()/24))
 	}
 	return t.Format("Jan 2")
-}
-
-func revealInFinder(path string) {
-	_ = exec.Command("open", "-R", path).Start()
 }

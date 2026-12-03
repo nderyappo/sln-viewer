@@ -13,8 +13,8 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if settings.SearchFolders != "~/work/repos" {
 		t.Fatalf("default search folders = %q", settings.SearchFolders)
 	}
-	if settings.EditorPath != "/Applications/Focus.app" {
-		t.Fatalf("default editor = %q", settings.EditorPath)
+	if settings.EditorPath != defaultEditorPath() {
+		t.Fatalf("default editor = %q, want %q", settings.EditorPath, defaultEditorPath())
 	}
 	settings.FontSize = 17
 	settings.TreeIndent = 32

@@ -26,6 +26,8 @@ out of the way, follows changes on disk, and remembers what you opened last.
 - **Settings that matter** — tree indent, font size, code editor and search folders.
 - **Ayu Mirage theme** — the whole UI on one palette; Lucide icons for folders, files
   and actions.
+- **Portable** — macOS, Windows and Linux; open, reveal, editor and maximize use each
+  platform's own tools.
 - **Small and native-feeling** — Go + Viva, GPU-rendered controls, no web view.
 
 ## Screenshots
@@ -42,14 +44,16 @@ out of the way, follows changes on disk, and remembers what you opened last.
 
 ## Run it
 
-Requirements: macOS 13+, Go 1.26+, Xcode Command Line Tools and the Viva CLI.
+Requirements: Go 1.26+ and the Viva CLI. macOS builds need the Xcode Command Line
+Tools; Windows and Linux build the same program with their own open, reveal, editor and
+window behavior.
 
 ```sh
 brew install vivaui/tap/viva
 viva doctor
 
-go run .                          # home screen
-go run . path/to/solution.slnx    # open a solution directly
+go run ./src                       # home screen
+go run ./src path/to/solution.slnx # open a solution directly
 viva dev .                        # hot reload while developing
 ```
 
@@ -57,8 +61,16 @@ Build and package:
 
 ```sh
 viva build      # build/SlnViewer
-viva package    # build/SlnViewer.app
+viva package    # build/SlnViewer.app on macOS; a zip or tar.gz elsewhere
+
+# Cross builds
+go tool viva build --target windows --arch amd64
+go tool viva build --target linux --arch amd64
 ```
+
+GitHub Actions runs the tests on macOS, Windows and Linux and cross-builds the Windows
+and Linux programs. A `v*` tag packages macOS (arm64 and amd64), Windows and Linux
+archives and publishes them with the release.
 
 ## How it works
 
@@ -78,9 +90,10 @@ session.json    open tabs, active tab, recent solutions
 index.json      solutions found under the search folders
 ```
 
-Defaults: search folder `~/work/repos`, code editor `/Applications/Focus.app`.
-Double-clicking a file opens it in the configured editor; if the path is empty, SlnViewer
-shows a short "Code editor is not set in Settings" message instead.
+Defaults: search folder `~/work/repos`; code editor `/Applications/Focus.app` on macOS,
+unset on Windows and Linux. Double-clicking a file opens it in the configured editor; if
+the path is empty, SlnViewer shows a short "Code editor is not set in Settings" message
+instead.
 
 ## Shortcuts
 
@@ -102,10 +115,11 @@ go test ./...   # parsers, indexer, settings, UI driver tests
 viva vet        # page mistakes that compile
 ```
 
-The application lives in a handful of files: `main.go` (model, page, solution tree),
-`tabs.go` / `tabbar.go` (open tabs and session state), `home.go` (home screen and
-settings), `files.go` / `filewatch.go` (project file pane), `parse_sln.go` /
-`parse_slnx.go` (formats), `index.go` / `store.go` (index and persisted state).
+The application lives in `src/`: `main.go` (model, page, solution tree), `tabs.go` /
+`tabbar.go` (open tabs and session state), `home.go` (home screen and settings), `files.go`
+/ `filewatch.go` (project file pane), `parse_sln.go` / `parse_slnx.go` (formats),
+`index.go` / `store.go` (index and persisted state), and `platform_*.go` (open, reveal,
+editor and maximize per platform).
 
 Built with [Viva](https://github.com/vivaui/viva). Icons from
 [Lucide](https://lucide.dev) (ISC).

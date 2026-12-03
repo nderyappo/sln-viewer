@@ -366,9 +366,9 @@ func (m *model) filesPane(c ui.C, theme gfx.Theme) {
 				}
 			})
 			if m.fileDir != "" {
-				if ui.Button(c, "Reveal in Finder").Icon(FolderOpen).IconOnly().Ghost().Small().
-					Tooltip("Reveal in Finder").Clicked() {
-					revealInFinder(m.fileDir)
+				if ui.Button(c, revealLabel()).Icon(FolderOpen).IconOnly().Ghost().Small().
+					Tooltip(revealLabel()).Clicked() {
+					revealPath(m.fileDir)
 				}
 			}
 		})

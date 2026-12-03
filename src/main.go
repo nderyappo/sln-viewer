@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
@@ -263,6 +262,7 @@ func config(m *model) app.Config {
 		Height:      720,
 		MinWidth:    760,
 		MinHeight:   440,
+		Maximized:   platformMaximized() && os.Getenv("VIVA_HEADLESS") == "",
 		Invalidator: &m.inv,
 		OnClosed: func() {
 			m.saveActiveTab()
@@ -357,7 +357,7 @@ func (m *model) openInSystem(n *Node) {
 		return
 	}
 	full := filepath.Join(m.root.Dir, filepath.FromSlash(n.Path))
-	if err := exec.Command("open", full).Start(); err != nil {
+	if err := openInDefaultApp(full); err != nil {
 		m.errText = err.Error()
 	}
 }
@@ -866,7 +866,7 @@ func main() {
 	m := newModel()
 	m.allowIndex = true
 	m.watchOn = !*noWatch
-	if os.Getenv("VIVA_HEADLESS") == "" {
+	if os.Getenv("VIVA_HEADLESS") == "" && !platformMaximized() {
 		go m.maximizeOnStart()
 	}
 	if path != "" {

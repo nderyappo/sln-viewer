@@ -3,7 +3,7 @@ name = "SlnViewer"
 id = "dev.local.slnviewer"
 version = "0.1.0"
 executable = "SlnViewer"
-package = "."
+package = "./src"
 icon = "assets/AppIcon.png"
 
 [mac]

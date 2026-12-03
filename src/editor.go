@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,38 +13,25 @@ import (
 var errNoEditor = errors.New("code editor is not set in Settings")
 
 // editorCommand builds the command that opens file in the configured editor.
-// An application bundle is opened with `open -a`; a plain executable runs with
-// the file as its argument.
+// How an application bundle, a bare application name or an executable is
+// started depends on the platform (see platform_*.go).
 func (m *model) editorCommand(file string) (*exec.Cmd, error) {
 	editor := strings.TrimSpace(m.settings.EditorPath)
 	if editor == "" {
 		return nil, errNoEditor
 	}
-	editor = expandHomePath(editor)
-
-	info, err := os.Stat(editor)
-	if err != nil {
-		// A bare application name the system can resolve still works.
-		if !strings.ContainsRune(editor, filepath.Separator) {
-			return exec.Command("open", "-a", editor, file), nil
-		}
-		return nil, fmt.Errorf("editor not found: %s", editor)
-	}
-	if info.IsDir() || strings.HasSuffix(strings.ToLower(editor), ".app") {
-		return exec.Command("open", "-a", editor, file), nil
-	}
-	if info.Mode()&0o111 == 0 {
-		return nil, fmt.Errorf("editor is not executable: %s", editor)
-	}
-	return exec.Command(editor, file), nil
+	return platformEditorCommand(expandHomePath(editor), file)
 }
 
 func (m *model) openInEditor(file string) {
 	command, err := m.editorCommand(file)
 	switch {
 	case errors.Is(err, errNoEditor):
-		m.showAlert("Code editor is not set in Settings",
-			"Open Settings and choose the path to your code editor, for example /Applications/Focus.app.")
+		body := "Open Settings and choose the path to your code editor."
+		if example := editorPlaceholder(); example != "" {
+			body = "Open Settings and choose the path to your code editor, for example " + example + "."
+		}
+		m.showAlert("Code editor is not set in Settings", body)
 		return
 	case err != nil:
 		m.showAlert("Cannot open the file", err.Error())

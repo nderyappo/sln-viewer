@@ -26,9 +26,9 @@ A symbol that `go doc` does not show does not exist. The compiler is the second 
 
 The loop for every change:
 
-1. Write the page in main.go. Keep state in the model; handle a click where its control is declared.
-2. `gofmt -w ./*.go && go vet ./... && viva vet` — fix every finding before running the app.
-3. `go test ./... -count=1` — main_test.go drives the real page with no window; extend it.
+1. Write the page in src/main.go. Keep state in the model; handle a click where its control is declared.
+2. `gofmt -w ./src/*.go && go vet ./... && viva vet` — fix every finding before running the app.
+3. `go test ./... -count=1` — src/main_test.go drives the real page with no window; extend it.
 4. Check the picture headlessly: build with `-tags vivahead`, run with `VIVA_HEADLESS=1`
    and a throwaway `HOME`, then `layout` and `expect` (see "Check it without a window").
 5. Say what you did not verify. A unit test does not prove IME, focus loss, a window-manager
@@ -52,14 +52,14 @@ The loop for every change:
 
 ## How a window works
 
-The window's page is a function, `page(c ui.C)` in main.go, which `ui.Run` paints.
+The window's page is a function, `page(c ui.C)` in src/main.go, which `ui.Run` paints.
 It is called again after every event that could change the picture. It draws the whole
 window from your state, and it may be called many times, so it must be cheap and must not
 change state, with one exception: a click is handled where its control is declared (below).
 Nothing draws unless an event, `Invalidate`, or a running animation asks for a frame; there
 is no frame loop to write.
 
-State lives in a struct (`model` in main.go). The page reads it. Never keep a `ui.Box`,
+State lives in a struct (`model` in src/main.go). The page reads it. Never keep a `ui.Box`,
 a `ui.C`, a `gfx.Canvas` or a closure given to `Children` after the page returns; `Box.Valid()`
 says whether one still names an element of the current paint.
 
@@ -107,7 +107,7 @@ func (m *model) page(c ui.C) {
   button) and give the focus back.
 - `ui.ID(c)` names the next element of the page (a `Hit` box, a `Control`, a recipe); `c.Theme()` is the
   theme; `c.Bounds()` and `c.Canvas()` are for measuring.
-- In a test, find controls by their name (`Hit.Label`), as main_test.go does.
+- In a test, find controls by their name (`Hit.Label`), as src/main_test.go does.
 
 ### Lists, trees and scrolling
 
@@ -761,7 +761,7 @@ the result into the model on the window's thread before the repaint.
 `app.NewDriver(ui.Configure(page, config()), nil)` runs the real application with no window
 (`ui.NewPage(ui.PageConfig{View: m.page})` makes the page):
 `driver.Click(x, y)`, `Type`, `Key`, `Move`, `Scroll`, `Resize`, then `driver.Snapshot()` for the
-labels, hits and rectangles painted. main_test.go clicks a control by its name and reads
+labels, hits and rectangles painted. src/main_test.go clicks a control by its name and reads
 the labels; copy it. Test behaviour a user sees (the count changed, the row opened), not
 pixel positions.
 
@@ -779,7 +779,7 @@ import _ "github.com/vivaui/viva/headless/auto"
 ```
 
 ```sh
-go build -tags vivahead -o /tmp/app .
+go build -tags vivahead -o /tmp/app ./src
 VIVA_HEADLESS=1 HOME=$(mktemp -d) /tmp/app
 ```
 

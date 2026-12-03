@@ -44,7 +44,7 @@ func defaultSettings() Prefs {
 	return Prefs{
 		FontSize:      14,
 		TreeIndent:    24,
-		EditorPath:    "/Applications/Focus.app",
+		EditorPath:    defaultEditorPath(),
 		SearchFolders: "~/work/repos",
 	}
 }
