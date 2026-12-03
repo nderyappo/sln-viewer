@@ -9,23 +9,35 @@ import (
 )
 
 // Everything the application remembers lives in one folder inside
-// ~/Library/Application Support: settings, the recent list and the index of
-// solutions found under the configured folders.
+// ~/Library/Application Support: preferences, the current session (open tabs and
+// history) and the index of solutions found under the configured folders.
 
 const dataFolderName = "SlnViewer"
 const legacyDataFolderName = "sln-tree"
+
+const (
+	maxRecent = 15
+	maxTabs   = 20
+)
 
 type Recent struct {
 	Path     string    `json:"path"`
 	OpenedAt time.Time `json:"opened_at"`
 }
 
+// Prefs is what the user chose; it outlives any session.
 type Prefs struct {
-	FontSize      float32  `json:"font_size"`
-	TreeIndent    float32  `json:"tree_indent"`
-	EditorPath    string   `json:"editor_path"`
-	SearchFolders string   `json:"search_folders"`
-	Recent        []Recent `json:"recent"`
+	FontSize      float32 `json:"font_size"`
+	TreeIndent    float32 `json:"tree_indent"`
+	EditorPath    string  `json:"editor_path"`
+	SearchFolders string  `json:"search_folders"`
+}
+
+// Session is what is open right now: the solution tabs and the recent history.
+type Session struct {
+	OpenTabs  []string `json:"open_tabs"`
+	ActiveTab int      `json:"active_tab"` // 0 is Home, 1.. are open_tabs entries
+	Recent    []Recent `json:"recent"`
 }
 
 func defaultSettings() Prefs {
@@ -70,29 +82,74 @@ func loadSettings(dir string) Prefs {
 	if settings.TreeIndent < 12 || settings.TreeIndent > 48 {
 		settings.TreeIndent = 24
 	}
-	if len(settings.Recent) > 15 {
-		settings.Recent = settings.Recent[:15]
-	}
 	return settings
 }
 
 func saveSettings(dir string, settings Prefs) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(settings, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := filepath.Join(dir, "settings.json.tmp")
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, "settings.json"))
+	return writeJSON(filepath.Join(dir, "settings.json"), settings)
 }
 
 func (m *model) saveSettings() {
 	_ = saveSettings(m.dataDir, m.settings)
+}
+
+func loadSession(dir string) Session {
+	var session Session
+	data, err := os.ReadFile(filepath.Join(dir, "session.json"))
+	if err == nil && json.Unmarshal(data, &session) == nil {
+		return cleanSession(session)
+	}
+
+	// Migrate the recent list older versions kept inside settings.json.
+	var legacy struct {
+		Recent []Recent `json:"recent"`
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "settings.json")); err == nil {
+		_ = json.Unmarshal(data, &legacy)
+	}
+	session.Recent = legacy.Recent
+	return cleanSession(session)
+}
+
+func cleanSession(session Session) Session {
+	if len(session.Recent) > maxRecent {
+		session.Recent = session.Recent[:maxRecent]
+	}
+	if len(session.OpenTabs) > maxTabs {
+		session.OpenTabs = session.OpenTabs[:maxTabs]
+	}
+	return session
+}
+
+func saveSession(dir string, session Session) error {
+	return writeJSON(filepath.Join(dir, "session.json"), cleanSession(session))
+}
+
+func (m *model) saveSession() {
+	m.session.OpenTabs = m.session.OpenTabs[:0]
+	for _, tab := range m.tabs[1:] {
+		m.session.OpenTabs = append(m.session.OpenTabs, tab.path)
+	}
+	if m.active > len(m.tabs)-1 {
+		m.active = len(m.tabs) - 1
+	}
+	m.session.ActiveTab = m.active
+	_ = saveSession(m.dataDir, m.session)
+}
+
+func writeJSON(path string, value any) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func (m *model) addRecent(path string) {
@@ -102,29 +159,29 @@ func (m *model) addRecent(path string) {
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
-	next := make([]Recent, 0, len(m.settings.Recent)+1)
+	next := make([]Recent, 0, len(m.session.Recent)+1)
 	next = append(next, Recent{Path: path, OpenedAt: time.Now()})
-	for _, entry := range m.settings.Recent {
+	for _, entry := range m.session.Recent {
 		if filepath.Clean(entry.Path) != filepath.Clean(path) {
 			next = append(next, entry)
 		}
 	}
-	if len(next) > 15 {
-		next = next[:15]
+	if len(next) > maxRecent {
+		next = next[:maxRecent]
 	}
-	m.settings.Recent = next
-	m.saveSettings()
+	m.session.Recent = next
+	m.saveSession()
 }
 
 func (m *model) removeRecent(path string) {
-	next := m.settings.Recent[:0]
-	for _, entry := range m.settings.Recent {
+	next := m.session.Recent[:0]
+	for _, entry := range m.session.Recent {
 		if filepath.Clean(entry.Path) != filepath.Clean(path) {
 			next = append(next, entry)
 		}
 	}
-	m.settings.Recent = next
-	m.saveSettings()
+	m.session.Recent = next
+	m.saveSession()
 }
 
 // splitFolders reads the settings text: one folder per line, and ';' or ','
@@ -193,17 +250,6 @@ func loadIndex(dir string) []IndexEntry {
 }
 
 func saveIndex(dir string, folders []string, files []IndexEntry) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
 	doc := IndexDoc{GeneratedAt: time.Now(), Folders: folders, Files: files}
-	data, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := filepath.Join(dir, "index.json.tmp")
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(dir, "index.json"))
+	return writeJSON(filepath.Join(dir, "index.json"), doc)
 }

@@ -306,3 +306,17 @@ var Settings = gfx.Icon{
 		gfx.ClosePath(),
 	},
 }
+
+// x is a compiled vector icon.
+var X = gfx.Icon{
+	ViewBox: 24.0,
+	Stroke:  2.0,
+	Cap:     gfx.CapRound,
+	Join:    gfx.JoinRound,
+	Commands: []gfx.PathCommand{
+		gfx.MoveTo(18.0, 6.0),
+		gfx.LineTo(6.0, 18.0),
+		gfx.MoveTo(6.0, 6.0),
+		gfx.LineTo(18.0, 18.0),
+	},
+}

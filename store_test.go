@@ -19,7 +19,6 @@ func TestSettingsRoundTrip(t *testing.T) {
 	settings.FontSize = 17
 	settings.TreeIndent = 32
 	settings.EditorPath = "/Applications/Other.app"
-	settings.Recent = []Recent{{Path: "/tmp/a.sln", OpenedAt: time.Now().Round(time.Second)}}
 
 	if err := saveSettings(dir, settings); err != nil {
 		t.Fatal(err)
@@ -28,8 +27,36 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if got.FontSize != 17 || got.TreeIndent != 32 || got.EditorPath != settings.EditorPath || got.SearchFolders != settings.SearchFolders {
 		t.Fatalf("loaded %+v", got)
 	}
+}
+
+func TestSessionRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	session := Session{
+		OpenTabs:  []string{"/tmp/a.sln", "/tmp/b.slnx"},
+		ActiveTab: 2,
+		Recent:    []Recent{{Path: "/tmp/a.sln", OpenedAt: time.Now().Round(time.Second)}},
+	}
+	if err := saveSession(dir, session); err != nil {
+		t.Fatal(err)
+	}
+	got := loadSession(dir)
+	if len(got.OpenTabs) != 2 || got.OpenTabs[1] != "/tmp/b.slnx" || got.ActiveTab != 2 {
+		t.Fatalf("session not restored: %+v", got)
+	}
 	if len(got.Recent) != 1 || got.Recent[0].Path != "/tmp/a.sln" {
 		t.Fatalf("recent not restored: %+v", got.Recent)
+	}
+}
+
+func TestSessionMigratesRecentFromSettings(t *testing.T) {
+	dir := t.TempDir()
+	legacy := `{"recent":[{"path":"/tmp/legacy.sln","opened_at":"2026-01-01T00:00:00Z"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := loadSession(dir)
+	if len(got.Recent) != 1 || got.Recent[0].Path != "/tmp/legacy.sln" {
+		t.Fatalf("recent was not migrated: %+v", got.Recent)
 	}
 }
 
@@ -50,14 +77,14 @@ func TestSplitFolders(t *testing.T) {
 
 func TestRecentListKeepsNewestFirst(t *testing.T) {
 	m := newModelAt(t.TempDir())
-	m.settings.Recent = []Recent{{Path: "/tmp/old.sln"}}
+	m.session.Recent = []Recent{{Path: "/tmp/old.sln"}}
 	m.addRecent("/tmp/new.sln")
 	m.addRecent("/tmp/old.sln")
 
-	if len(m.settings.Recent) != 2 {
-		t.Fatalf("recent = %+v", m.settings.Recent)
+	if len(m.session.Recent) != 2 {
+		t.Fatalf("recent = %+v", m.session.Recent)
 	}
-	if m.settings.Recent[0].Path != "/tmp/old.sln" || m.settings.Recent[1].Path != "/tmp/new.sln" {
-		t.Fatalf("order = %+v", m.settings.Recent)
+	if m.session.Recent[0].Path != "/tmp/old.sln" || m.session.Recent[1].Path != "/tmp/new.sln" {
+		t.Fatalf("order = %+v", m.session.Recent)
 	}
 }

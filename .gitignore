@@ -2,3 +2,4 @@ build/
 sln-viewer-go
 SlnViewer
 .DS_Store
+testdata/cases/

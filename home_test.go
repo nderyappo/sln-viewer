@@ -13,7 +13,7 @@ func homeModel(t *testing.T) *model {
 	m := newTestModel(t)
 	recent, _ := filepath.Abs("testdata/sample.sln")
 	indexed, _ := filepath.Abs("testdata/sample.slnx")
-	m.settings.Recent = []Recent{{Path: recent, OpenedAt: time.Now()}}
+	m.session.Recent = []Recent{{Path: recent, OpenedAt: time.Now()}}
 	m.indexed = []IndexEntry{{Path: indexed}}
 	m.rebuildIndexedView()
 	return m

@@ -304,9 +304,6 @@ func (m *model) declareFileRow(c ui.C, i int) {
 		// The same chevron room the solution tree reserves on branch rows.
 		row = row.PadLeft(24)
 	}
-	if node.Path == m.fileSelected {
-		row = row.Background(theme.Hover)
-	}
 	row.Gap(8).Items(ui.Center).Children(func() {
 		icon := File
 		color := theme.MutedForeground

@@ -30,7 +30,7 @@ func (m *model) homeRecent(c ui.C, theme gfx.Theme) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).Height(48).PadX(16).Gap(8).Items(ui.Center).Children(func() {
 			ui.Text(c, "RECENT").FontSize(m.fs(10.5)).Muted()
-			ui.Text(c, fmt.Sprintf("%d", len(m.settings.Recent))).FontSize(m.fs(10.5)).Muted()
+			ui.Text(c, fmt.Sprintf("%d", len(m.session.Recent))).FontSize(m.fs(10.5)).Muted()
 			ui.Spacer(c)
 			if ui.Button(c, "Open file…").Ghost().Small().Clicked() {
 				m.chooseFile(c)
@@ -38,14 +38,14 @@ func (m *model) homeRecent(c ui.C, theme gfx.Theme) {
 		})
 		ui.Divider(c)
 
-		if len(m.settings.Recent) == 0 {
+		if len(m.session.Recent) == 0 {
 			m.paneEmpty(c, theme, Clock, "No recent solutions", "Open a solution and it appears here.")
 			return
 		}
 
-		ui.List(c, &m.recentList, len(m.settings.Recent), m.recentRow).Label("Recent solutions").Grow(1)
-		if i, ok := m.recentList.Submitted(); ok && i >= 0 && i < len(m.settings.Recent) {
-			path := m.settings.Recent[i].Path
+		ui.List(c, &m.recentList, len(m.session.Recent), m.recentRow).Label("Recent solutions").Grow(1)
+		if i, ok := m.recentList.Submitted(); ok && i >= 0 && i < len(m.session.Recent) {
+			path := m.session.Recent[i].Path
 			c.After(func() { m.openPath(path) })
 		}
 	})
@@ -53,7 +53,7 @@ func (m *model) homeRecent(c ui.C, theme gfx.Theme) {
 
 func (m *model) recentRow(row ui.ListRow) {
 	theme := *row.C.Theme()
-	entry := m.settings.Recent[row.Index]
+	entry := m.session.Recent[row.Index]
 
 	row.Element.Height(m.fs(46)).PadX(14).Gap(10).Items(ui.Center).
 		Hover(ui.Look{}.Background(theme.Hover))

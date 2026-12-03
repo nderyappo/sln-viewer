@@ -125,6 +125,10 @@ type model struct {
 	// Home screen, settings and the solution index.
 	dataDir      string
 	settings     Prefs
+	session      Session
+	tabs         []*Tab
+	active       int
+	nextTabID    int
 	showTree     bool
 	allowIndex   bool
 	indexStarted bool
@@ -181,27 +185,47 @@ func newModelAt(dir string) *model {
 		dataDir:   dir,
 	}
 	m.settings = loadSettings(dir)
+	m.session = loadSession(dir)
 	m.fontSlider.Value = m.settings.FontSize
 	m.indentSlider.Value = m.settings.TreeIndent
 	m.indexed = loadIndex(dir)
 	m.rebuildIndexedView()
 	m.split = ui.SplitterState{Pos: 380, Ratio: 0.36}
 	m.treeSplit = ui.SplitterState{Pos: 560, Ratio: 0.52}
-	m.fileTree.Node = m.fileNodeAt
-	m.fileTree.Key = m.fileRowKey
-	m.fileTree.Label = m.fileRowLabel
-	m.fileTree.SelectedColor = m.theme.Selection
 
-	m.tree.Node = m.nodeAt
-	m.tree.Key = m.rowKey
-	m.tree.Label = m.rowLabel
-	m.tree.RowHeight = 30
-	m.tree.Indent = 16
-	m.tree.SelectedColor = m.theme.Selection
+	m.tabs = append(m.tabs, m.newTab(TabHome, "", nil))
+	activeIndex := 0
+	wanted := m.session.ActiveTab
+	for i, path := range m.session.OpenTabs {
+		abs := path
+		if resolved, err := filepath.Abs(path); err == nil {
+			abs = resolved
+		}
+		tree, err := LoadTree(abs)
+		if err != nil {
+			if wanted == i+1 {
+				wanted = -1
+			}
+			continue
+		}
+		m.tabs = append(m.tabs, m.newTab(TabSolution, abs, tree))
+		if wanted == i+1 {
+			activeIndex = len(m.tabs) - 1
+		}
+	}
+	m.active = activeIndex
+	if m.active > 0 {
+		m.applyTab(m.tabs[m.active])
+		m.startWatcher()
+		if m.fileDir != "" {
+			m.publishFileWatchDirs()
+			m.startFileWatcher()
+		}
+	}
 
 	m.recentList.Label = func(i int) string {
-		if i >= 0 && i < len(m.settings.Recent) {
-			return filepath.Base(m.settings.Recent[i].Path)
+		if i >= 0 && i < len(m.session.Recent) {
+			return filepath.Base(m.session.Recent[i].Path)
 		}
 		return ""
 	}
@@ -238,6 +262,8 @@ func config(m *model) app.Config {
 		MinHeight:   440,
 		Invalidator: &m.inv,
 		OnClosed: func() {
+			m.saveActiveTab()
+			m.saveSession()
 			m.stopWatcher()
 			m.stopIndexing()
 			m.stopFileWatcher()
@@ -336,29 +362,27 @@ func (m *model) openInSystem(n *Node) {
 // ----- loading and watching ----------------------------------------------
 
 func (m *model) openPath(path string) {
-	tree, err := LoadTree(path)
+	if path == "" {
+		return
+	}
+	abs := path
+	if resolved, err := filepath.Abs(path); err == nil {
+		abs = resolved
+	}
+	if index := m.findTab(abs); index > 0 {
+		m.activateTab(index)
+		m.addRecent(abs)
+		return
+	}
+
+	tree, err := LoadTree(abs)
 	if err != nil {
 		m.errText = err.Error()
 		return
 	}
-	if abs, absErr := filepath.Abs(path); absErr == nil {
-		m.path = abs
-	} else {
-		m.path = path
-	}
-	m.root = tree
-	m.showTree = true
-	m.errText = ""
-	m.missing = false
-	m.lastChosenKey = ""
-	m.selectedKey = ""
-	m.clearProjectFiles()
-	m.addRecent(m.path)
-	applyCollapsed(tree.Root, m.collapsed)
-	m.rebuildRows()
-	m.updateSummary()
-	m.updatedText = time.Now().Format("15:04:05")
-	m.startWatcher()
+	m.tabs = append(m.tabs, m.newTab(TabSolution, abs, tree))
+	m.activateTab(len(m.tabs) - 1)
+	m.addRecent(abs)
 }
 
 func (m *model) reloadNow() {
@@ -539,8 +563,18 @@ func (m *model) page(c ui.C) {
 	if m.showTree && ui.Shortcut(c, ui.Primary, "r") {
 		m.reloadNow()
 	}
+	if ui.Shortcut(c, ui.Primary, "w") && m.active > 0 {
+		m.closeTab(m.active)
+	}
+	for n := 1; n <= 9; n++ {
+		if ui.Shortcut(c, ui.Primary, fmt.Sprintf("%d", n)) {
+			m.activateTab(n - 1)
+		}
+	}
 
 	ui.Column(c).Fill().Children(func() {
+		m.tabBar(c, theme)
+		ui.Divider(c)
 		m.header(c, theme)
 		ui.Divider(c)
 		ui.Column(c).Grow(1).DropFiles(&m.drop).Children(func() {
@@ -581,7 +615,6 @@ func (m *model) homeHeader(c ui.C, theme gfx.Theme) {
 			ui.Text(c, "SlnViewer").FontSize(m.fs(18)).Weight(gfx.WeightSemibold).Ellipsis()
 			ui.Text(c, "Recent solutions and the indexed library").FontSize(m.fs(11.5)).Muted().Ellipsis()
 		})
-		m.settingsPopover(c)
 	})
 }
 
@@ -591,9 +624,6 @@ func (m *model) treeHeader(c ui.C, theme gfx.Theme) {
 			ui.Text(c, m.root.Root.Name).FontSize(m.fs(18)).Weight(gfx.WeightSemibold).Ellipsis()
 			ui.Text(c, m.path).FontSize(m.fs(11.5)).Muted().Ellipsis()
 		})
-		if ui.Button(c, "Home").Icon(House).IconOnly().Ghost().Tooltip("Home").Clicked() {
-			m.showTree = false
-		}
 		if ui.Button(c, "Expand all").Icon(ChevronsDown).IconOnly().Ghost().Tooltip("Expand all").Clicked() {
 			m.setAllExpanded(true)
 		}
@@ -603,7 +633,6 @@ func (m *model) treeHeader(c ui.C, theme gfx.Theme) {
 		if ui.Button(c, "Reload").Outline().Small().Clicked() {
 			m.reloadNow()
 		}
-		m.settingsPopover(c)
 	})
 }
 
@@ -725,7 +754,7 @@ func (m *model) status(c ui.C, theme gfx.Theme) {
 			return
 		}
 
-		ui.Text(c, fmt.Sprintf("%d recent · %d indexed", len(m.settings.Recent), len(m.indexed))).
+		ui.Text(c, fmt.Sprintf("%d recent · %d indexed", len(m.session.Recent), len(m.indexed))).
 			FontSize(m.fs(11.5)).Muted()
 		if m.indexing {
 			ui.Spinner(c)
