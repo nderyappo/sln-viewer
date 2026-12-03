@@ -1,150 +1,90 @@
-# SlnViewer — Go + Viva spike
+# SlnViewer
 
-Просмотр структуры `.sln` / `.slnx`: домашний экран с последними решениями и
-индексом найденных файлов, дерево решения, настройки, watching и тёмная тема
-**Ayu Mirage**.
+**A focused desktop viewer for .NET solutions — without an IDE.**
 
-Спайк на [Viva](https://github.com/vivaui/viva) (Go, GPU-нативный UI: Cocoa +
-Metal), сделанный для сравнения с Odin+raylib версией.
+SlnViewer reads `.sln` and `.slnx` files and shows the solution structure at a glance:
+solution folders, projects, relative paths and the files inside each project. It stays
+out of the way, follows changes on disk, and remembers what you opened last.
 
-![home](assets/home.png)
+![SlnViewer home screen](assets/home.png)
 
-## Возможности
+## Highlights
 
-### Окно
+- **Home screen** — recent solutions on the left, an index of solutions found on the
+  machine on the right. Filter the index, reindex on demand.
+- **Solution tree + file browser** — the tree on the left, the selected project's files
+  and folders on the right, separated by a draggable splitter.
+- **Live updates** — the solution file and the loaded project folders are watched;
+  added, removed and renamed entries appear without a reload.
+- **Settings that matter** — tree indent, font size, code editor and search folders.
+- **Ayu Mirage theme** — the whole UI on one palette; Lucide icons for folders, files
+  and actions.
+- **Small and native-feeling** — Go + Viva, GPU-rendered controls, no web view.
 
-- При запуске окно сразу разворачивается на рабочую область экрана (на macOS
-  `Config.Maximized` Viva игнорирует, поэтому используется маленький AppKit-мост
-  `zoom_darwin.go`: `visibleFrame` экрана).
+| Solution tree | Settings |
+| --- | --- |
+| ![Solution tree](assets/tree.png) | ![Settings](assets/settings.png) |
 
-### Домашний экран
+## Run it
 
-- Слева — последние открытые `.sln`/`.slnx` (по двойному клику или Enter открываются,
-  правый клик — Open / Reveal in Finder / Remove from list).
-- Справа — индекс решений, найденных в папках из настроек. Список наполняется
-  прямо во время сканирования, есть фильтр по пути и кнопка Reindex.
-- Панели разделены перетаскиваемым сплиттером; у каждой свой скроллинг.
-- Кнопка **Open file…** в панели Recent (и `Cmd+O`) открывает нативный пикер.
-
-### Дерево решения
-
-- Окно поделено перетаскиваемым сплиттером: слева дерево решения, справа файлы и
-  папки выбранного проекта. Папки раскрываются лениво, файлы показывают размер,
-  двойной клик открывает файл в редакторе из Settings, кнопка в заголовке — Reveal in Finder.
-  Служебные папки `bin`, `obj` и файлы `.DS_Store` не показываются.
-- Файловая панель следит за выбранным проектом: загруженные папки опрашиваются
-  раз в ~450 мс; новые/удалённые файлы и папки появляются сами, раскрытие и
-  выделение сохраняются.
-
-- `.sln` и `.slnx` (кириллица в именах папок поддерживается).
-- Раскрытие/сворачивание, hover/selection, клавиатура, двойной клик по проекту
-  открывает его в системе.
-- Дети всегда сдвинуты вправо относительно родительской папки; отступ уровня
-  настраивается в Settings (Tree indent).
-- «Развернуть всё» / «свернуть всё» иконками, кнопка Home, Reload, шестерёнка.
-- Имя проекта + относительный путь + чип типа (`C#`, `C# SDK`, `C++`, `F#`, `VB`, …).
-- Watching: дерево само обновляется по mtime/размеру, свёрнутые ветки и выделение
-  сохраняются.
-
-### Настройки (шестерёнка справа сверху)
-
-- **Tree indent** — отступ уровня дерева, 12–48 px (по умолчанию 24 px).
-- **Code editor** — путь к редактору, которым открываются файлы (по умолчанию
-  `/Applications/Focus.app`). Если поле пустое, двойной клик по файлу ничего не
-  открывает и показывает английское сообщение «Code editor is not set in Settings».
-- **Font size** — слайдер 11–20 pt, применяется сразу ко всему интерфейсу.
-- **Search folders** — текстовое поле: одна папка на строку (`;` и `,` тоже
-  разделители), `~` = домашняя папка, `#` — комментарий.
-  По умолчанию: `~/work/repos`.
-- **Reindex now** — пересканировать папки.
-- **Done** — закрыть панель.
-
-## Где хранится состояние
-
-```
-~/Library/Application Support/SlnViewer/
-  settings.json   шрифт, папки поиска, последние открытые решения
-  index.json      найденные .sln/.slnx + папки и время последней индексации
-```
-
-Индексация запускается при старте в фоне: обход папок, пропуск скрытых каталогов
-и `node_modules`, `bin`, `obj`, `target`, `dist`, `build`, `packages`,
-`TestResults`, `Library`. Результат пишется в `index.json`.
-
-## Требования
-
-- macOS 13+ (сборка помечена `min_system = "13.0"`).
-- Go 1.26+ (проверено на 1.27.4) и Xcode Command Line Tools.
-- CLI `viva`:
+Requirements: macOS 13+, Go 1.26+, Xcode Command Line Tools and the Viva CLI.
 
 ```sh
 brew install vivaui/tap/viva
-# или
-go install github.com/vivaui/viva/cmd/viva@v0.6.11
-
 viva doctor
+
+go run .                          # home screen
+go run . path/to/solution.slnx    # open a solution directly
+viva dev .                        # hot reload while developing
 ```
 
-## Запуск и сборка
+Build and package:
 
 ```sh
-go run .                               # домашний экран
-go run . testdata/sample.slnx          # сразу дерево
-viva dev .                             # hot reload
-go test ./...
-viva vet
-viva build                             # build/SlnViewer
-viva package                           # build/SlnViewer.app
+viva build      # build/SlnViewer
+viva package    # build/SlnViewer.app
 ```
 
-`--print` печатает дерево и выходит, `--no-watch` отключает наблюдение за файлом.
-Без аргумента GUI всегда стартует с домашнего экрана (автопоиск ближайшего
-решения остался только у `--print`).
+## How it works
 
-## Горячие клавиши
+The solution is parsed into a tree with stable identities, so expansion and selection
+survive reloads. The file pane is lazy: a project's folder is read when it is selected,
+and nested folders are read when expanded. Both the solution file and the loaded file
+folders are polled in the background; results are handed to the UI thread and merged,
+never replacing the whole tree.
 
-| Клавиши | Действие |
-|---|---|
-| `Cmd+O` | открыть файл решения (нативный пикер) |
-| `Cmd+R` | перечитать решение (в дереве) |
-| `↑` / `↓` | перемещение по дереву |
-| `←` / `→` | свернуть / развернуть папку |
-| двойной клик / Enter | открыть решение из списков; проект — в системе |
-| правый клик по строке | Open / Reveal in Finder / Remove from list |
-| `Esc` | закрыть настройки/меню |
-
-## Структура
+Everything is stored under `~/Library/Application Support/SlnViewer/`:
 
 ```
-main.go            — модель, страница, заголовок/статус, дерево, watcher, CLI
-home.go            — домашний экран, списки Recent/Indexed, настройки (поповер)
-store.go           — settings.json/index.json, последние решения, пути
-index.go           — фоновый обход папок и наполнение индекса
-model.go           — Node/Tree, сортировка, сохранение свёрнутых веток
-parse_sln.go       — классический .sln
-parse_slnx.go      — .slnx через encoding/xml
-load.go            — LoadTree, поиск решения, --print
-editor.go          — запуск редактора из настроек и предупреждение, если путь пуст
-icons.go           — сгенерированные иконки (viva icons)
-*_test.go          — парсеры, настройки, индексатор, домашний экран и клики
-assets/icons/      — исходные SVG (Lucide, ISC)
-testdata/          — sample.sln и sample.slnx
+settings.json   font, tree indent, editor path, search folders, recent solutions
+index.json      solutions found under the search folders
 ```
 
-![settings](assets/settings.png)
+Defaults: search folder `~/work/repos`, code editor `/Applications/Focus.app`.
+Double-clicking a file opens it in the configured editor; if the path is empty, SlnViewer
+shows a short "Code editor is not set in Settings" message instead.
 
-![tree](assets/tree.png)
+## Shortcuts
 
-## Что проверено
+| Keys | Action |
+| --- | --- |
+| `Cmd+O` | open a solution |
+| `Cmd+R` | reload the solution |
+| `Up` / `Down` | move through the tree |
+| `Left` / `Right` | collapse / expand a folder |
+| `Double-click` | open a file in the editor, or a solution from home |
+| `Esc` | close settings or a dialog |
 
-- `go test ./...` — парсеры, настройки и индекс, домашний экран и клики через
-  `app.NewDriver` (сворачивание ветки, открытие из Recent, фильтр, поповер настроек).
-- `viva vet` — без замечаний.
-- Headless-проверки (`-tags vivahead`, `VIVA_HEADLESS=1`): раскладка без ошибок,
-  скриншоты home/settings/tree, индексация временного дерева папок.
-- Watching проверен headless: файл меняется на диске — дерево и счётчики обновляются.
+## Development
 
-Если приложение всё же упадёт, стек пишется в `~/SlnViewer-panic.log`.
+```sh
+go test ./...   # parsers, indexer, settings, UI driver tests
+viva vet        # page mistakes that compile
+```
 
-Не проверено автоматически: нативный `NSOpenPanel`, системное открытие проекта
-двойным кликом, drag & drop (используют системные API и `open`).
+The application lives in a handful of files: `main.go` (model, page, solution tree),
+`home.go` (home screen and settings), `files.go` / `filewatch.go` (project file pane),
+`parse_sln.go` / `parse_slnx.go` (formats), `index.go` / `store.go` (index and state).
+
+Built with [Viva](https://github.com/vivaui/viva). Icons from
+[Lucide](https://lucide.dev) (ISC).
